@@ -1,6 +1,6 @@
 // Keeps gigadmg's own files on the phone so it opens fast and works with a weak signal.
 // Live data (Caltrans, TomTom) always goes to the network.
-const CACHE = "gigadmg-v2";
+const CACHE = "gigadmg-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "closures.json"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))));
