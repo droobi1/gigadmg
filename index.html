@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>gigadmg</title>
+<meta name="theme-color" content="#0b6b45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="gigadmg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+/* VOICE everyday driving tool: calm, plain, sure of itself
+   IDEA an overhead freeway guide sign that tells you the choice before the exit
+   PICTURE the big green sign with the chosen road, arrival time and the reason, then routes as bars of true time
+   COLOUR sign green fields, asphalt and white ground, construction orange only for closures
+   TYPE Overpass (highway-sign lettering) for everything
+   LAYOUT phone: bar, trip chips, sign, buttons, slider, routes, choices, closures, leave times; laptop: sign column + info column */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#101315);--ink:light-dark(#15191b,#eef1ee);--muted:light-dark(#566065,#9ba6ab);--card:light-dark(#ffffff,#191e21);--line:light-dark(#d8dcd6,#2b3236);--sign:light-dark(#0b6b45,#0d7a50);--sign2:light-dark(#095a3a,#0a5f3e);--orange:#f06a1c;--orangeInk:light-dark(#a8420a,#ff9a5c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.top{background:var(--sign);color:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.01em;margin-right:auto}
+.chip{border:2px solid rgba(255,255,255,.85);border-radius:8px;padding:2px 8px;font-weight:600;font-size:13px;white-space:nowrap}
+.chip.busy{background:var(--orange);border-color:var(--orange)}
+.iconbtn{background:transparent;border:2px solid rgba(255,255,255,.85);color:#fff;border-radius:8px;min-height:44px;padding:0 10px;font-weight:600;font-size:14px;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(28px + env(safe-area-inset-bottom,0px))}
+.trips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.trip{flex:none;border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:600;cursor:pointer;min-height:44px;white-space:nowrap}
+.trip[aria-pressed=true]{border-color:var(--sign);background:var(--sign);color:#fff}
+.grid{display:grid;gap:16px;margin-top:12px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.sign{background:var(--sign);color:#fff;border-radius:14px;padding:6px;box-shadow:0 2px 0 var(--sign2)}
+.signin{border:3px solid #fff;border-radius:10px;padding:16px 18px 18px;position:relative}
+.signlabel{font-weight:600;font-size:14px;opacity:.9}
+.road{font-weight:800;font-size:clamp(34px,8vw,52px);line-height:1.05;letter-spacing:-.02em;margin:4px 0 6px;text-wrap:balance}
+.eta{font-weight:800;font-size:22px;white-space:nowrap}
+.reason{font-size:17px;margin-top:10px;border-top:2px solid rgba(255,255,255,.5);padding-top:10px}
+.tab{position:absolute;top:-6px;right:14px;background:#fff;color:var(--sign);font-weight:800;font-size:14px;padding:2px 10px;border-radius:0 0 8px 8px}
+.warn{background:var(--orange);color:#111;border-radius:8px;padding:6px 10px;margin-top:10px;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:48px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:focus-visible,.trip:focus-visible,.iconbtn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+.grid>div>.card:first-child{margin-top:0}
+h2{font-size:20px;line-height:1.2;margin:0 0 10px;font-weight:800}
+.small{font-size:14px;color:var(--muted)}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px}
+.slider .big{font-weight:800;font-size:34px;white-space:nowrap;line-height:1}
+input[type=range]{width:100%;height:44px;accent-color:var(--sign);grid-column:1/-1}
+.opt{padding:10px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0}
+.ohead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.oname{font-weight:800}
+.omin{font-weight:800;white-space:nowrap}
+.bar{height:12px;border-radius:6px;background:var(--line);margin:6px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--muted);border-radius:6px}
+.opt.rec .bar i{background:var(--sign)}
+.tag{font-size:13px;font-weight:600;border-radius:6px;padding:0 6px;border:1px solid var(--line);white-space:nowrap}
+.tag.rec{background:var(--sign);color:#fff;border-color:var(--sign)}
+.ahead{list-style:none;margin:0;padding:0}
+.ahead li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.ahead li:first-child{border-top:0}
+.mi{background:var(--sign);color:#fff;font-weight:800;border-radius:8px;padding:4px 8px;text-align:center;min-width:64px;white-space:nowrap;align-self:start}
+.verdict{font-weight:600}
+.cl{border-top:1px solid var(--line);padding:10px 0}
+.cl:first-of-type{border-top:0}
+.cl b{color:var(--orangeInk)}
+.when{white-space:nowrap;font-weight:600}
+.pill{display:inline-block;font-size:13px;font-weight:600;border-radius:6px;padding:0 6px;background:color-mix(in srgb,var(--orange) 22%,transparent);white-space:nowrap}
+.leave{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.leave .t{white-space:nowrap;font-weight:600}
+.leave .b{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.leave .b i{display:block;height:100%;background:var(--muted)}
+.leave .best i{background:var(--sign)}
+.leave .m{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.form{display:grid;gap:10px}
+.form label{font-weight:600;font-size:15px}
+.form input,.form select{width:100%;min-height:46px;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.note{font-size:14px;color:var(--muted);margin-top:8px}
+.foot{font-size:13px;color:var(--muted);margin-top:22px;line-height:1.6}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(560px,calc(100vw - 24px));width:100%;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:18px}
+.status{font-size:14px;color:var(--muted);margin-top:6px}
+@media(prefers-reduced-motion:no-preference){.bar i,.leave .b i{transition:width .4s ease}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">gigadmg</div>
+  <span class="chip" id="mode">Calm hours</span>
+  <button class="iconbtn" id="openSettings" type="button">Settings</button>
+</header>
+
+<main class="wrap">
+  <nav class="trips" id="trips" aria-label="Saved trips"></nav>
+  <div id="newTrip" class="card" hidden>
+    <h2>New trip</h2>
+    <form class="form" id="tripForm">
+      <div><label for="fromIn">From</label><input id="fromIn" placeholder="Address or place" autocomplete="off"></div>
+      <div><label for="toIn">To</label><input id="toIn" placeholder="Address or place" autocomplete="off"></div>
+      <div class="actions"><button class="btn primary" type="submit">Find routes</button><button class="btn" type="button" id="useLoc">Start from my location</button></div>
+      <div class="status" id="tripStatus"></div>
+    </form>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="sign" aria-live="polite">
+        <div class="signin">
+          <div class="tab" id="signTab">Main roads</div>
+          <div class="signlabel" id="signLabel">Best route now</div>
+          <div class="road" id="signRoad">Loading</div>
+          <div class="eta" id="signEta"></div>
+          <div class="reason" id="signReason"></div>
+          <div id="signWarn"></div>
+        </div>
+      </section>
+      <div class="actions">
+        <a class="btn primary" id="goGoogle" href="#" target="_blank" rel="noopener">Drive with Google Maps</a>
+        <a class="btn" id="goApple" href="#" target="_blank" rel="noopener">Apple Maps</a>
+        <button class="btn" id="speak" type="button">Read it to me</button>
+      </div>
+      <p class="note" id="handNote">Set it up before you drive. Google Maps gets stopover points so it follows this route.</p>
+
+      <section class="card">
+        <div class="slider">
+          <label for="limit"><h2 style="margin:0">Only use side streets if they save at least</h2></label>
+          <div class="big"><span id="limitVal">5</span> min</div>
+          <input type="range" id="limit" min="0" max="20" step="1" value="5">
+        </div>
+        <p class="small" style="margin:4px 0 0">Below this, gigadmg keeps you on main roads even when a shortcut is a little faster.</p>
+      </section>
+
+      <section class="card">
+        <h2>Your real options</h2>
+        <div id="opts"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Choices ahead</h2>
+        <ul class="ahead" id="ahead"></ul>
+      </section>
+      <section class="card">
+        <h2 id="clTitle">Closures on your route</h2>
+        <div id="closures"></div>
+        <p class="status" id="clStatus"></p>
+      </section>
+      <section class="card">
+        <h2>Best time to leave</h2>
+        <div class="leave" id="leave"></div>
+        <p class="note" id="leaveNote"></p>
+      </section>
+    </div>
+  </div>
+
+  <p class="foot" id="foot">Closure data: Caltrans Lane Closure System (public domain). <span id="sampleLine">Travel times on saved trips are sample estimates until you add a traffic key in Settings.</span> Planned closures are shown as expected; crews can start late or cancel.</p>
+</main>
+
+<dialog id="settings">
+  <form class="dlg form" method="dialog" id="setForm">
+    <h2>Settings</h2>
+    <div><label for="region">Region</label>
+      <select id="region"><option value="bay">San Francisco Bay Area</option><option value="la">Los Angeles</option></select></div>
+    <div class="row2">
+      <div><label for="busyStart">Busy hours start</label><input id="busyStart" type="time" value="13:00"></div>
+      <div><label for="busyEnd">Busy hours end</label><input id="busyEnd" type="time" value="06:00"></div>
+    </div>
+    <div><label for="ttKey">TomTom traffic key (free at developer.tomtom.com)</label><input id="ttKey" type="password" autocomplete="off" placeholder="Paste your key to turn on live traffic"></div>
+    <p class="note">The key stays on this phone. Live traffic only works when gigadmg is opened from its own web address, not inside the Claude preview.</p>
+    <div class="actions"><button class="btn primary" value="save">Save</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/Los_Angeles";
+const fmtT = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const fmtD = new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: TZ });
+const fmtH = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "numeric", hourCycle: "h23", timeZone: TZ });
+const clock = (t) => fmtT.format(new Date(t));
+const minsTxt = (m) => (m >= 60 ? Math.floor(m / 60) + " h " + Math.round(m % 60) + " min" : Math.round(m) + " min");
+const hourOf = (t) => { const [h, m] = fmtH.format(new Date(t)).split(":").map(Number); return (h % 24) + m / 60; };
+
+/* ---------- saved settings ---------- */
+const store = { get() { try { return JSON.parse(localStorage.getItem("calmdrive") || "{}"); } catch { return {}; } }, set(v) { try { localStorage.setItem("calmdrive", JSON.stringify(v)); } catch {} } };
+const S = Object.assign({ region: "bay", trip: "sj-oak", limit: 5, busyStart: "13:00", busyEnd: "06:00", key: "", myTrips: [] }, store.get());
+const save = () => store.set(S);
+
+/* ---------- sample trips (estimates, not live traffic) ---------- */
+const BAY = ["Santa Clara", "Alameda", "San Francisco", "San Mateo", "Contra Costa"];
+const TRIPS = [
+  { id: "sj-oak", region: "bay", name: "San Jose to Oakland", from: { n: "Downtown San Jose", lat: 37.3337, lng: -121.8907 }, to: { n: "Downtown Oakland", lat: 37.8044, lng: -122.2712 },
+    opts: [
+      { name: "I-880 N", kind: "main", free: 42, sens: 1.0, turns: 3, signals: 2, side: 0, fwy: 0.94, roads: [["I-880", "North"]], via: ["Interstate 880, Hayward, CA"] },
+      { name: "I-680 N to I-580 W", kind: "main", free: 50, sens: 0.75, turns: 4, signals: 2, side: 0, fwy: 0.96, roads: [["I-680", "North"], ["I-580", "West"]], via: ["I-680 and I-580, Dublin, CA"], at: { mi: 3, txt: "Take I-680 N at the US-101 / I-680 junction, San Jose" } },
+      { name: "I-880, then side streets through San Leandro", kind: "shortcut", free: 47, sens: 0.55, turns: 14, signals: 22, side: 11, fwy: 0.62, roads: [["I-880", "North"]], via: ["Hesperian Blvd and Lewelling Blvd, San Leandro, CA"], at: { mi: 24, txt: "Exit A St, Hayward, onto Hesperian Blvd" } } ] },
+  { id: "sf-pa", region: "bay", name: "San Francisco to Palo Alto", from: { n: "Civic Center, SF", lat: 37.7793, lng: -122.4193 }, to: { n: "Downtown Palo Alto", lat: 37.4443, lng: -122.1607 },
+    opts: [
+      { name: "US-101 S", kind: "main", free: 35, sens: 1.0, turns: 3, signals: 3, side: 0, fwy: 0.93, roads: [["US-101", "South"]], via: ["US-101 S, Burlingame, CA"] },
+      { name: "I-280 S", kind: "main", free: 38, sens: 0.6, turns: 5, signals: 4, side: 0, fwy: 0.9, roads: [["I-280", "South"]], via: ["I-280 S, Hillsborough, CA"], at: { mi: 2, txt: "Take I-280 S from US-101, San Francisco" } },
+      { name: "US-101, then El Camino Real", kind: "shortcut", free: 44, sens: 0.45, turns: 9, signals: 30, side: 3, fwy: 0.45, roads: [["US-101", "South"]], via: ["El Camino Real and E 3rd Ave, San Mateo, CA"], at: { mi: 17, txt: "Exit SR-92 W / El Camino Real, San Mateo" } } ] },
+  { id: "fr-sf", region: "bay", name: "Fremont to San Francisco", from: { n: "Fremont BART", lat: 37.5574, lng: -121.9764 }, to: { n: "Financial District, SF", lat: 37.7946, lng: -122.3999 },
+    opts: [
+      { name: "I-880 N to the Bay Bridge", kind: "main", free: 40, sens: 1.1, turns: 4, signals: 2, side: 0, fwy: 0.95, roads: [["I-880", "North"], ["I-80", "West"]], via: ["Interstate 880, San Leandro, CA"] },
+      { name: "San Mateo Bridge to US-101 N", kind: "main", free: 42, sens: 0.85, turns: 4, signals: 2, side: 0, fwy: 0.95, roads: [["SR-92", "West"], ["US-101", "North"]], via: ["San Mateo Bridge, CA"], at: { mi: 11, txt: "Exit SR-92 W toward the San Mateo Bridge, Hayward" } },
+      { name: "I-880, then Hesperian and side streets", kind: "shortcut", free: 46, sens: 0.6, turns: 15, signals: 24, side: 10, fwy: 0.6, roads: [["I-880", "North"], ["I-80", "West"]], via: ["Hesperian Blvd and Davis St, San Leandro, CA"], at: { mi: 13, txt: "Exit Winton Ave, Hayward" } } ] },
+  { id: "sm-la", region: "la", name: "Santa Monica to Downtown LA", from: { n: "Santa Monica Pier", lat: 34.0094, lng: -118.4973 }, to: { n: "Downtown LA", lat: 34.0522, lng: -118.2437 },
+    opts: [
+      { name: "I-10 E", kind: "main", free: 22, sens: 1.3, turns: 3, signals: 3, side: 0, fwy: 0.9, roads: [["I-10", "East"]], via: ["I-10 E, Los Angeles, CA 90034"] },
+      { name: "Olympic Blvd", kind: "main", free: 30, sens: 0.6, turns: 4, signals: 40, side: 0, fwy: 0, roads: [], via: ["Olympic Blvd and S La Cienega Blvd, Los Angeles, CA"], at: { mi: 1, txt: "Stay on surface streets: Olympic Blvd east" } },
+      { name: "I-10, then side streets via Pico", kind: "shortcut", free: 27, sens: 0.75, turns: 16, signals: 26, side: 9, fwy: 0.55, roads: [["I-10", "East"]], via: ["Pico Blvd and S Arlington Ave, Los Angeles, CA"], at: { mi: 8, txt: "Exit La Brea Ave" } } ] },
+];
+const CONG = {
+  bay: [.02,.01,0,0,.03,.12,.35,.6,.55,.35,.3,.32,.38,.5,.62,.78,.92,.95,.7,.45,.32,.22,.12,.06],
+  la:  [.03,.02,.01,.01,.04,.15,.4,.65,.62,.45,.42,.45,.5,.6,.72,.85,.95,.95,.75,.5,.38,.28,.16,.08],
+};
+const cong = (region, h) => { const a = CONG[region], i = Math.floor(h) % 24, f = h - Math.floor(h); return a[i] * (1 - f) + a[(i + 1) % 24] * f; };
+
+/* ---------- closures ---------- */
+let CL = [], clSource = "";
+const DIST = { bay: 4, la: 7 };
+const FIELDS = ["d", "rt", "dir", "fac", "type", "work", "lanes", "total", "s", "e", "on", "place", "county", "from", "to", "lat", "lng", "delay"];
+function fromRaw(json) {
+  const now = Date.now() / 1000, out = [];
+  for (const it of json.data || []) {
+    const r = it.lcs, b = r.location.begin, c = r.closure, t = c.closureTimestamp;
+    if (c.code1022.isCode1022 === "true" || c.code1098.isCode1098 === "true") continue;
+    const e = t.isClosureEndIndefinite === "true" ? null : Number(t.closureEndEpoch);
+    if (e !== null && e < now) continue;
+    if (Number(t.closureStartEpoch) > now + 3 * 86400 || c.typeOfClosure === "Moving" || c.typeOfClosure === "Traffic Break") continue;
+    out.push({ d: Number(b.beginDistrict), rt: b.beginRoute, dir: r.location.travelFlowDirection, fac: c.facility, type: c.typeOfClosure, work: c.typeOfWork,
+      lanes: c.lanesClosed, total: c.totalExistingLanes, s: Number(t.closureStartEpoch), e, on: c.code1097.isCode1097 === "true", place: b.beginNearbyPlace,
+      county: b.beginCounty, from: b.beginLocationName, to: r.location.end.endLocationName, lat: Number(b.beginLatitude), lng: Number(b.beginLongitude),
+      delay: /^\d+$/.test(c.estimatedDelay) ? Number(c.estimatedDelay) : null });
+  }
+  return out;
+}
+async function loadClosures() {
+  $("clStatus").textContent = "Getting closures from Caltrans…";
+  const d = DIST[S.region];
+  try {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 25000);
+    const res = await fetch(`https://cwwp2.dot.ca.gov/data/d${d}/lcs/lcsStatusD0${d}.json`, { signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(res.status);
+    CL = fromRaw(await res.json()); clSource = "Live from Caltrans, " + clock(Date.now());
+  } catch {
+    try {
+      const res = await fetch("closures.json"); const j = await res.json();
+      CL = j.rows.map((r) => Object.fromEntries(FIELDS.map((f, i) => [f, r[i]]))).filter((c) => c.e === null || c.e * 1000 > Date.now());
+      clSource = "Caltrans snapshot from " + fmtD.format(new Date(j.made * 1000)) + " (live updates need gigadmg's own web address)";
+    } catch { CL = []; clSource = "Couldn't load closures right now."; }
+  }
+  $("clStatus").textContent = clSource;
+  render();
+}
+const dirOk = (cd, want) => !want || cd === want || (cd || "").includes(want);
+const MAINLINE = new Set(["Mainline", "Toll Bridge", "Tunnels/Tubes"]);
+function penalty(c) {
+  if (!MAINLINE.has(c.fac)) return 0;
+  let p;
+  if (c.type === "Full") p = 15;
+  else if (c.type === "Alternating Lanes" || c.type === "One-Way Traffic") p = 6;
+  else { const n = lanesShut(c), m = parseInt(c.total, 10); p = n && Number.isFinite(m) ? (n >= m ? 15 : m - n <= 1 ? 8 : 3) : 3; }
+  return Math.max(p, c.delay || 0);
+}
+// Caltrans lists closed lanes by lane number ("2, 3, 4"), so count them
+function lanesShut(c) { const l = String(c.lanes || ""); if (/all/i.test(l)) return parseInt(c.total, 10) || 0; return (l.match(/\d+/g) || []).length; }
+// Overlapping closures on one road don't simply add up: biggest one counts fully, each extra adds a little
+const totalPen = (pens) => { const s = pens.filter((p) => p > 0).sort((a, b) => b - a); return s.length ? s[0] + 2 * (s.length - 1) : 0; };
+function frac(p, a, b) { // where along the trip a point sits, 0 = start, 1 = end
+  const x = b.lng - a.lng, y = b.lat - a.lat, L = x * x + y * y || 1;
+  return Math.min(1, Math.max(0, ((p.lng - a.lng) * x + (p.lat - a.lat) * y) / L));
+}
+function inBox(c, a, b, pad) {
+  return c.lat >= Math.min(a.lat, b.lat) - pad && c.lat <= Math.max(a.lat, b.lat) + pad && c.lng >= Math.min(a.lng, b.lng) - pad && c.lng <= Math.max(a.lng, b.lng) + pad;
+}
+
+/* ---------- sample route model ---------- */
+function sampleOption(trip, o, t) {
+  const base = o.free * (1 + o.sens * cong(trip.region, hourOf(t)));
+  const hits = [];
+  for (const c of CL) {
+    if (c.d !== DIST[trip.region]) continue;
+    if (!o.roads.some(([rt, dir]) => c.rt === rt && dirOk(c.dir, dir))) continue;
+    if (!inBox(c, trip.from, trip.to, 0.08)) continue;
+    const arr = t + frac(c, trip.from, trip.to) * base * 60000;
+    const active = c.s * 1000 <= arr && (c.e === null || arr <= c.e * 1000);
+    hits.push({ c, arr, active, pen: active ? penalty(c) : 0 });
+  }
+  const pen = totalPen(hits.map((h) => h.pen));
+  return { ...o, min: base + pen, base, hits };
+}
+
+/* ---------- live route model (TomTom) ---------- */
+let LIVE = null; // { trip, routes:[...], t }
+const R = 6371000, rad = (d) => (d * Math.PI) / 180;
+const dist = (a, b) => { const x = rad(b.lng - a.lng) * Math.cos(rad((a.lat + b.lat) / 2)), y = rad(b.lat - a.lat); return Math.hypot(x, y) * R; };
+async function tt(path) {
+  const res = await fetch("https://api.tomtom.com" + path + (path.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(S.key));
+  if (res.status === 401 || res.status === 403) throw new Error("TomTom didn't accept the key. Check Settings: it should be the long API key (about 32 letters and numbers), not the App ID or key name");
+  if (res.status === 429) throw new Error("TomTom's free daily or monthly limit is used up for now");
+  if (!res.ok) throw new Error("TomTom said " + res.status);
+  return res.json();
+}
+async function geocode(q) {
+  const bias = S.region === "la" ? "&lat=34.05&lon=-118.25" : "&lat=37.6&lon=-122.1";
+  const j = await tt(`/search/2/geocode/${encodeURIComponent(q)}.json?countrySet=US&limit=1${bias}`);
+  const r = j.results && j.results[0]; if (!r) throw new Error("Couldn't find " + q);
+  return { n: r.address.freeformAddress, lat: r.position.lat, lng: r.position.lon };
+}
+async function liveRoutes(a, b, t) {
+  const dep = t ? "&departAt=" + encodeURIComponent(new Date(t).toISOString().slice(0, 19)) : "";
+  const j = await tt(`/routing/1/calculateRoute/${a.lat},${a.lng}:${b.lat},${b.lng}/json?traffic=true&travelMode=car&routeType=fastest&maxAlternatives=3&alternativeType=anyRoute&instructionsType=text&sectionType=motorway${dep}`);
+  return (j.routes || []).map((r) => {
+    const pts = r.legs.flatMap((l) => l.points.map((p) => ({ lat: p.latitude, lng: p.longitude })));
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1], pts[i]));
+    const len = cum[cum.length - 1] || 1;
+    const mw = (r.sections || []).filter((s) => s.sectionType === "MOTORWAY").reduce((s, x) => s + (cum[x.endPointIndex] - cum[x.startPointIndex]), 0);
+    const ins = (r.guidance && r.guidance.instructions) || [];
+    // Road numbers in the order you meet them; name the route after the two used most
+    const count = {}, first = {};
+    ins.forEach((i, k) => (i.roadNumbers || []).forEach((n) => { count[n] = (count[n] || 0) + 1; if (!(n in first)) first[n] = k; }));
+    const top = Object.keys(count).sort((x, y) => count[y] - count[x]).slice(0, 2).sort((x, y) => first[x] - first[y]);
+    const roads = new Set(Object.keys(count).map(roadKey));
+    const streets = ins.map((i) => i.street).filter(Boolean);
+    const turns = ins.filter((i) => /TURN|SHARP|ROUNDABOUT|UTURN|BEAR/.test(i.maneuver || "")).length;
+    return { pts, cum, len, ins, roads, min: r.summary.travelTimeInSeconds / 60, delay: (r.summary.trafficDelayInSeconds || 0) / 60, fwy: mw / len,
+      turns, name: top.length ? top.join(" to ") : streets[Math.floor(streets.length / 2)] || "Local roads" };
+  });
+}
+// "I-880 N" -> "I-880", "CA-237" -> "SR-237", so TomTom and Caltrans names match
+const roadKey = (n) => String(n).trim().replace(/\s+[NSEW]$/i, "").replace(/^CA[- ]/i, "SR-").replace(/^(I|US|SR)\s+/i, "$1-").toUpperCase();
+// Share of route b that runs on route a (within 60 m)
+function overlap(a, b) {
+  let on = 0, n = 0;
+  for (let i = 0; i < b.pts.length; i += 4) { n++; for (let j = 0; j < a.pts.length; j += 2) if (dist(b.pts[i], a.pts[j]) < 60) { on++; break; } }
+  return n ? on / n : 0;
+}
+function liveHits(rt, t) {
+  const box = rt.pts.reduce((b, p) => ({ a: Math.min(b.a, p.lat), b: Math.max(b.b, p.lat), c: Math.min(b.c, p.lng), d: Math.max(b.d, p.lng) }), { a: 90, b: -90, c: 180, d: -180 });
+  const hits = [];
+  for (const c of CL) {
+    if (c.lat < box.a - 0.01 || c.lat > box.b + 0.01 || c.lng < box.c - 0.01 || c.lng > box.d + 0.01) continue;
+    if (rt.roads.size && !rt.roads.has(roadKey(c.rt))) continue; // skip roads that only cross over or under your route
+    let best = 1e9, bi = 0;
+    for (let i = 0; i < rt.pts.length; i += 2) { const d = dist(c, rt.pts[i]); if (d < best) { best = d; bi = i; } }
+    if (best > 150) continue;
+    const p0 = rt.pts[Math.max(0, bi - 3)], p1 = rt.pts[Math.min(rt.pts.length - 1, bi + 3)];
+    const goingN = p1.lat > p0.lat, goingE = p1.lng > p0.lng;
+    const ok = c.dir.includes("/") || c.dir === "N/A" || (c.dir === "North" && goingN) || (c.dir === "South" && !goingN) || (c.dir === "East" && goingE) || (c.dir === "West" && !goingE);
+    if (!ok) continue;
+    const arr = t + (rt.cum[bi] / rt.len) * rt.min * 60000;
+    const active = c.s * 1000 <= arr && (c.e === null || arr <= c.e * 1000);
+    // TomTom's time already includes closures that have started. Planned ones that start
+    // before you get there are added here: that's the night-construction advantage.
+    // Once Caltrans marks the crew on site, live traffic shows the slowdown, so it isn't added twice.
+    hits.push({ c, arr, active, pen: active && !c.on ? penalty(c) : 0 });
+  }
+  return hits;
+}
+function divergence(main, other) {
+  for (let i = 0; i < other.pts.length; i += 3) {
+    let near = 1e9; for (let j = 0; j < main.pts.length; j += 3) { const d = dist(other.pts[i], main.pts[j]); if (d < near) near = d; if (near < 80) break; }
+    if (near > 120) {
+      const off = other.cum[i]; const ins = other.ins.filter((x) => x.routeOffsetInMeters <= off + 300).pop();
+      return { mi: Math.max(0, Math.round(off / 1609)), txt: ins ? ins.message : "Route splits here" };
+    }
+  }
+  return { mi: 0, txt: "Right from the start" };
+}
+function liveOptions(t) {
+  // Drop near-copies: if two routes share 85%+ of their roads, keep the faster one
+  const rs = LIVE.routes.slice().sort((a, b) => a.min - b.min).filter((r, i, all) => !all.slice(0, i).some((k) => overlap(k, r) > 0.85));
+  if (!rs.length) return [];
+  const main = rs.reduce((b, r) => (r.fwy - r.turns * 0.004 > b.fwy - b.turns * 0.004 ? r : b));
+  return rs.map((r, i) => {
+    const hits = liveHits(r, t), pen = totalPen(hits.map((h) => h.pen));
+    return { name: r.name, kind: r === main || r.fwy >= main.fwy - 0.15 ? "main" : "shortcut", min: r.min + pen, turns: r.turns, signals: null,
+      side: r.fwy > 0.9 ? 0 : Math.round(r.min * (1 - r.fwy) * 0.6), fwy: r.fwy, hits, at: null, route: r, idx: i };
+  });
+}
+
+/* ---------- decision ---------- */
+function decide(opts, limit) {
+  const mains = opts.filter((o) => o.kind === "main");
+  const main = (mains.length ? mains : opts).reduce((b, o) => (o.min < b.min ? o : b));
+  const fastest = opts.reduce((b, o) => (o.min < b.min ? o : b));
+  const save = main.min - fastest.min;
+  const rec = fastest.kind !== "main" && save >= limit ? fastest : main;
+  let why;
+  if (rec === fastest && rec.kind !== "main") why = `Side streets save ${Math.round(save)} min, more than your ${limit}-min limit. Worth it: about ${rec.turns} turns${rec.side ? ", " + rec.side + " min on side streets" : ""}.`;
+  else if (fastest.kind === "main") why = fastest === main ? "Main roads are the fastest right now. No shortcut needed." : "Main roads are fastest.";
+  else if (save < 1) why = "Side streets wouldn't save any time. Staying on main roads.";
+  else why = `Side streets would save ${Math.round(save)} min. Your limit is ${limit}, so stay on main roads.`;
+  return { rec, main, fastest, save, why };
+}
+function currentTrip() { return TRIPS.concat(S.myTrips).find((x) => x.id === S.trip) || TRIPS.find((x) => x.region === S.region) || TRIPS[0]; }
+function optionsAt(trip, t) {
+  if (trip.live) return LIVE && LIVE.trip.id === trip.id ? liveOptions(t) : [];
+  return trip.opts.map((o) => sampleOption(trip, o, t));
+}
+
+/* ---------- busy hours ---------- */
+const toH = (s) => { const [h, m] = s.split(":").map(Number); return h + m / 60; };
+function modeNow() {
+  const h = hourOf(Date.now()), a = toH(S.busyStart), b = toH(S.busyEnd);
+  const busy = a <= b ? h >= a && h < b : h >= a || h < b;
+  if (!busy) return { busy, txt: "Calm hours" };
+  if (h >= 22 || h < 6) return { busy, txt: "Night construction" };
+  if (h >= 19) return { busy, txt: "Closures soon" };
+  return { busy, txt: "Afternoon jam" };
+}
+
+/* ---------- links ---------- */
+function links(trip, rec) {
+  const o = `${trip.from.lat},${trip.from.lng}`, d = `${trip.to.lat},${trip.to.lng}`;
+  let wp = [];
+  if (rec.route) { const p = rec.route.pts; wp = [0.25, 0.5, 0.75].map((f) => p[Math.floor(f * (p.length - 1))]).map((x) => `${x.lat.toFixed(5)},${x.lng.toFixed(5)}`); }
+  else if (rec.via) wp = rec.via;
+  const g = new URL("https://www.google.com/maps/dir/");
+  g.searchParams.set("api", "1"); g.searchParams.set("origin", o); g.searchParams.set("destination", d); g.searchParams.set("travelmode", "driving");
+  if (wp.length) g.searchParams.set("waypoints", wp.join("|"));
+  $("goGoogle").href = g.toString();
+  $("goApple").href = `https://maps.apple.com/?saddr=${o}&daddr=${d}&dirflg=d`;
+}
+
+/* ---------- render ---------- */
+let lastSpeech = "";
+function render() {
+  const m = modeNow(); $("mode").textContent = m.txt; $("mode").classList.toggle("busy", m.busy);
+  const all = TRIPS.filter((x) => x.region === S.region).concat(S.myTrips.filter((x) => x.region === S.region));
+  $("trips").innerHTML = all.map((x) => `<button class="trip" type="button" data-id="${esc(x.id)}" aria-pressed="${x.id === S.trip}">${esc(x.name)}</button>`).join("") +
+    `<button class="trip" type="button" data-id="new" aria-pressed="${!$("newTrip").hidden}">+ New trip</button>`;
+  const trip = currentTrip(); S.trip = trip.id;
+  const isLive = !!trip.live;
+  $("sampleLine").hidden = isLive;
+  const now = Date.now();
+  const opts = optionsAt(trip, now);
+  if (!opts.length) {
+    $("signRoad").textContent = isLive ? (S.key ? "Getting live traffic…" : "Add your key") : "No routes";
+    $("signEta").textContent = ""; $("signReason").textContent = isLive && !S.key ? "Live trips need your TomTom key (Settings) and gigadmg's own web address." : ""; $("signWarn").innerHTML = "";
+    $("opts").innerHTML = ""; $("ahead").innerHTML = ""; $("closures").innerHTML = ""; $("leave").innerHTML = ""; return;
+  }
+  const dec = decide(opts, S.limit), rec = dec.rec;
+  if (isLive) opts.forEach((o) => (o.at = o === rec ? null : divergence(rec.route, o.route)));
+  // The road you'd normally take: first saved option, or live traffic's fastest before planned closures
+  const usual = isLive ? opts.reduce((b, o) => (o.route.min < b.route.min ? o : b)) : opts[0];
+  if (rec !== usual && usual.hits.some((h) => h.active && h.pen > 0))
+    dec.why = `${usual.name} has closures when you'd get there, so ${rec.name} is ${Math.round(usual.min - rec.min)} min faster tonight. ` + dec.why.replace("Main roads are the fastest right now. No shortcut needed.", "No shortcut needed.");
+  $("signTab").textContent = rec.kind === "main" ? "Main roads" : "Shortcut";
+  $("signLabel").textContent = (isLive ? "Live traffic" : "Sample estimate") + " · " + trip.from.n + " to " + trip.to.n;
+  $("signRoad").textContent = rec.name;
+  $("signEta").textContent = `${minsTxt(rec.min)} · arrive ${clock(now + rec.min * 60000)}`;
+  $("signReason").textContent = dec.why;
+  const act = rec.hits.filter((h) => h.active && MAINLINE.has(h.c.fac));
+  $("signWarn").innerHTML = act.length ? `<div class="warn">Expected closure on your way: ${esc(act[0].c.rt)} ${esc(act[0].c.dir)} near ${esc(act[0].c.place)} when you get there (${esc(clock(act[0].arr))}). ${act[0].pen ? "Included in the time." : "Live traffic is already showing it."}</div>` : "";
+  lastSpeech = `${rec.name}. ${minsTxt(rec.min)}, arriving ${clock(now + rec.min * 60000)}. ${dec.why}`;
+  links(trip, rec);
+
+  const max = Math.max(...opts.map((o) => o.min));
+  $("opts").innerHTML = opts.slice().sort((a, b) => a.min - b.min).map((o) => {
+    const diff = o.min - rec.min, d = Math.round(diff);
+    const facts = [o.fwy != null ? Math.round(o.fwy * 100) + "% freeway" : "", o.turns + " turns", o.signals ? "about " + o.signals + " lights" : "", o.side ? o.side + " min on side streets" : ""].filter(Boolean).join(" · ");
+    const cl = o.hits.filter((h) => h.active && MAINLINE.has(h.c.fac)).length;
+    return `<div class="opt ${o === rec ? "rec" : ""}"><div class="ohead"><span class="oname">${esc(o.name)}</span><span class="omin">${esc(minsTxt(o.min))}</span></div>
+      <div class="bar"><i style="width:${(o.min / max) * 100}%"></i></div>
+      <div class="small">${o === rec ? '<span class="tag rec">Your route</span> ' : `<span class="tag">${o.kind === "main" ? "Main roads" : "Shortcut"}</span> ${d === 0 ? "same time" : (d > 0 ? "+" : "") + d + " min"} · `}${esc(facts)}${cl ? ` · <span class="pill">${cl} closure${cl > 1 ? "s" : ""} when you'd pass</span>` : ""}</div></div>`;
+  }).join("");
+
+  const ahead = opts.filter((o) => o !== rec && o.at).sort((a, b) => a.at.mi - b.at.mi);
+  const mine = rec.at ? `<li><span class="mi">Mile ${esc(rec.at.mi)}</span><div><div><strong>Your move:</strong> ${esc(rec.at.txt)}</div><div class="small">${esc(rec.name)}</div><div class="verdict">This is the route gigadmg picked.</div></div></li>` : "";
+  $("ahead").innerHTML = mine + (ahead.length ? ahead.map((o) => {
+    const d = Math.round(rec.min - o.min);
+    const verdict = d >= S.limit ? `Saves ${d} min. Worth it by your limit.` : d > 0 ? `Saves only ${d} min. Not worth it (your limit is ${S.limit}).` : d === 0 ? "Same time. Not worth leaving your route." : `Costs ${-d} min more. Skip it.`;
+    return `<li><span class="mi">Mile ${esc(o.at.mi)}</span><div><div>${esc(o.at.txt)}</div><div class="small">${esc(o.name)}</div><div class="verdict">${esc(verdict)}</div></div></li>`;
+  }).join("") : `<li><span class="mi">All</span><div>No other real choices on this trip right now.</div></li>`);
+
+  const evening = hourOf(now) >= 17 || hourOf(now) < 6;
+  $("clTitle").textContent = evening ? "Tonight's closures on your route" : "Closures on your route";
+  const soon = rec.hits.filter((h) => h.c.s * 1000 < now + 18 * 3600000).sort((a, b) => b.active - a.active || a.c.s - b.c.s);
+  const main = soon.filter((h) => MAINLINE.has(h.c.fac)), ramps = soon.length - main.length;
+  $("closures").innerHTML = (main.slice(0, 8).map((h) => {
+    const c = h.c, n = lanesShut(c);
+    const lanes = c.type === "Full" ? "Road fully closed" : c.type === "Alternating Lanes" ? `Lanes closed in turns (${c.total || "?"} lanes, a few at a time)`
+      : c.type === "One-Way Traffic" ? "One lane, traffic takes turns" : n && c.total ? `${n} of ${c.total} lanes closed` : c.type;
+    const state = c.on ? "Crew on site" : "Expected";
+    return `<div class="cl"><b>${esc(c.rt)} ${esc(c.dir)}</b> near ${esc(c.place)} <span class="pill">${esc(state)}</span><div><span class="when">${esc(fmtD.format(new Date(c.s * 1000)))}</span> to <span class="when">${c.e ? esc(clock(c.e * 1000)) : "no set end"}</span></div>
+      <div class="small">${esc(lanes)} · ${esc(c.work)}${c.from || c.to ? " · " + esc([c.from, c.to].filter(Boolean).join(" to ")) : ""}${h.active ? " · <strong>active when you'd pass</strong>" : ""}</div></div>`;
+  }).join("") || `<div class="cl">No freeway closures on your route in the next 18 hours.</div>`) +
+    (ramps ? `<p class="small">Plus ${ramps} ramp or connector closure${ramps > 1 ? "s" : ""} along these roads. They only matter if you use that ramp.</p>` : "");
+
+  const rows = [];
+  for (let k = 0; k <= 8; k++) {
+    const t = now + k * 15 * 60000; const o = optionsAt(trip, t); if (!o.length) break;
+    const d = decide(o, S.limit); rows.push({ t, min: d.rec.min, name: d.rec.name });
+  }
+  if (isLive) { $("leave").innerHTML = ""; $("leaveNote").textContent = "Live trips: later departure times use extra traffic requests, so they're checked when you tap Find routes again."; return; }
+  const best = rows.reduce((b, r) => (r.min < b.min - 0.5 ? r : b), rows[0]), top = Math.max(...rows.map((r) => r.min));
+  $("leave").innerHTML = rows.map((r) => `<span class="t">${r === rows[0] ? "Now" : esc(clock(r.t))}</span><div class="b ${r === best ? "best" : ""}"><i style="width:${(r.min / top) * 100}%"></i></div><span class="m">${esc(minsTxt(r.min))}</span>`).join("");
+  $("leaveNote").textContent = best === rows[0] ? "Leaving now is as good as it gets in the next 2 hours." : `Leave at ${clock(best.t)} to save ${Math.round(rows[0].min - best.min)} min of driving (via ${best.name}).`;
+}
+
+/* ---------- events ---------- */
+$("trips").addEventListener("click", (e) => {
+  const b = e.target.closest(".trip"); if (!b) return;
+  if (b.dataset.id === "new") { $("newTrip").hidden = !$("newTrip").hidden; render(); return; }
+  S.trip = b.dataset.id; $("newTrip").hidden = true; save(); render();
+});
+$("limit").value = S.limit; $("limitVal").textContent = S.limit;
+$("limit").addEventListener("input", (e) => { S.limit = Number(e.target.value); $("limitVal").textContent = S.limit; save(); render(); });
+$("speak").addEventListener("click", () => {
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(lastSpeech)); } catch { $("handNote").textContent = "This browser can't read aloud here."; }
+});
+let here = null;
+$("useLoc").addEventListener("click", () => {
+  $("tripStatus").textContent = "Finding you…";
+  if (!navigator.geolocation) { $("tripStatus").textContent = "Location isn't available here."; return; }
+  navigator.geolocation.getCurrentPosition((p) => { here = { n: "My location", lat: p.coords.latitude, lng: p.coords.longitude }; $("fromIn").value = "My location"; $("tripStatus").textContent = "Got your location."; },
+    () => { $("tripStatus").textContent = "Location was refused or isn't available (it's blocked inside the Claude preview)."; }, { enableHighAccuracy: true, timeout: 15000 });
+});
+$("tripForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!S.key) { $("tripStatus").textContent = "Add your free TomTom key in Settings to plan new trips with live traffic."; return; }
+  try {
+    $("tripStatus").textContent = "Finding places…";
+    const a = $("fromIn").value === "My location" && here ? here : await geocode($("fromIn").value);
+    const b = await geocode($("toIn").value);
+    $("tripStatus").textContent = "Getting live routes…";
+    const trip = { id: "my-" + Date.now(), live: true, region: S.region, name: (a.n.split(",")[0] + " to " + b.n.split(",")[0]).slice(0, 40), from: a, to: b };
+    LIVE = { trip, routes: await liveRoutes(a, b), t: Date.now() };
+    S.myTrips = S.myTrips.filter((x) => !(x.from.lat === a.lat && x.to.lat === b.lat)).concat([trip]).slice(-6);
+    S.trip = trip.id; save(); $("newTrip").hidden = true; $("tripStatus").textContent = ""; render();
+  } catch (err) {
+    const msg = String(err.message || err);
+    $("tripStatus").textContent = "Couldn't get routes: " + msg + (/key|limit|find/i.test(msg) ? "." : ". Live traffic needs gigadmg's own web address, not the Claude preview.");
+  }
+});
+document.addEventListener("click", async (e) => { // re-run a saved live trip
+  const b = e.target.closest(".trip"); if (!b || !b.dataset.id.startsWith("my-")) return;
+  const trip = S.myTrips.find((x) => x.id === b.dataset.id); if (!trip || !S.key) return;
+  try { LIVE = { trip, routes: await liveRoutes(trip.from, trip.to), t: Date.now() }; render(); } catch {}
+});
+$("openSettings").addEventListener("click", () => {
+  $("region").value = S.region; $("busyStart").value = S.busyStart; $("busyEnd").value = S.busyEnd; $("ttKey").value = S.key;
+  if ($("settings").showModal) $("settings").showModal(); else $("settings").setAttribute("open", "");
+});
+$("settings").addEventListener("close", () => {
+  if ($("settings").returnValue !== "save") return;
+  const regionChanged = $("region").value !== S.region;
+  S.region = $("region").value; S.busyStart = $("busyStart").value || "13:00"; S.busyEnd = $("busyEnd").value || "06:00"; S.key = $("ttKey").value.trim();
+  if (regionChanged) S.trip = (TRIPS.find((x) => x.region === S.region) || TRIPS[0]).id;
+  save(); regionChanged ? loadClosures() : render();
+  $("tripStatus").textContent = "";
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(S.key)) {
+    $("newTrip").hidden = false; render();
+    $("tripStatus").textContent = "That looks like TomTom's Key ID (it has dashes). gigadmg needs the API key itself: about 32 letters and numbers, no dashes.";
+  }
+});
+setInterval(render, 60000);
+if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch {} }
+render();
+loadClosures();
+// Reopening on a saved live trip: fetch its live routes right away
+(async () => {
+  const trip = currentTrip();
+  if (!trip.live || !S.key) return;
+  $("signRoad").textContent = "Getting live traffic…";
+  try { LIVE = { trip, routes: await liveRoutes(trip.from, trip.to), t: Date.now() }; render(); }
+  catch (err) { $("signReason").textContent = "Couldn't get live traffic: " + (err.message || err) + "."; }
+})();
+}
+</script>
+</body>
+</html>
